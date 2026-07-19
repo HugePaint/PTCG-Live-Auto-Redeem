@@ -29,7 +29,7 @@ DEFAULT_REDEEM_MODE: RedeemMode = "game"
 
 MODE_WINDOW_KEYWORDS: dict[str, str] = {
     "web": "Redeem Pokémon TCG Live Codes",
-    "game": "Pokémon TCG Live",
+    "game": "Pokemon TCG Live",
 }
 
 WINDOW_TITLE_KEYWORD = MODE_WINDOW_KEYWORDS[DEFAULT_REDEEM_MODE]
@@ -97,6 +97,12 @@ REGION_PADDING_TOP = 120
 REGION_PADDING_RIGHT = 10
 REGION_PADDING_BOTTOM = 20
 
+# Game window: keep bottom edge so COLLECT ALL is inside the search region.
+GAME_REGION_PADDING_LEFT = 10
+GAME_REGION_PADDING_TOP = 100
+GAME_REGION_PADDING_RIGHT = 10
+GAME_REGION_PADDING_BOTTOM = 0
+
 # =========================
 # Game-mode vision / timing
 # =========================
@@ -114,7 +120,8 @@ GAME_STATUS_POLL_INTERVAL = 0.5
 GAME_RELATIVE_POINTS = {
     "input_center": (0.28, 0.62),
     "submit_center": (0.28, 0.78),
-    "collect_all_center": (0.82, 0.90),
+    # Rewards panel footer button (right sidebar, near bottom).
+    "collect_all_center": (0.84, 0.93),
 }
 
 GAME_FAILED_TEXT_HINTS = (

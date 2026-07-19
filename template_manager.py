@@ -38,6 +38,10 @@ class TemplateManager:
         self.staged_images: dict[str, Image.Image] = {}
 
     def set_mode(self, mode: RedeemMode) -> None:
+        if mode == self.mode and self.template_paths:
+            # Same mode refresh must keep staged replacements.
+            self.template_paths = get_template_paths(mode)
+            return
         self.mode = mode
         self.template_paths = get_template_paths(mode)
         self.staged_images.clear()

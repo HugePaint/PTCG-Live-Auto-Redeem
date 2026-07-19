@@ -7,10 +7,20 @@ from tkinter import messagebox, ttk
 import pyautogui
 import pyperclip
 
-from automation import activate_window, get_browser_window, get_search_region, process_code
-from config import ERROR_REFRESH_WAIT, MAIN_WINDOW_TITLE, START_DELAY, WINDOW_TITLE_KEYWORD
+from automation import activate_window
+from backends import get_backend
+from config import (
+    DEFAULT_REDEEM_MODE,
+    MAIN_WINDOW_TITLE,
+    MODE_WINDOW_KEYWORDS,
+    START_DELAY,
+)
 from logger_utils import append_failed_code, append_result, ensure_dirs, save_debug_screenshot
 from template_debug_window import TemplateDebugWindow
+
+MODE_LABELS = {"game": "游戏内兑换", "web": "网页兑换"}
+LABEL_TO_MODE = {v: k for k, v in MODE_LABELS.items()}
+
 
 class RedeemApp:
     def __init__(self, root: tk.Tk):
@@ -31,6 +41,9 @@ class RedeemApp:
         }
 
         self.build_ui()
+
+    def current_mode(self) -> str:
+        return LABEL_TO_MODE.get(self.mode_label_var.get(), DEFAULT_REDEEM_MODE)
 
     def remove_code_from_input(self, code: str):
         """
@@ -53,43 +66,48 @@ class RedeemApp:
         self.code_text.delete("1.0", tk.END)
         self.code_text.insert("1.0", "\n".join(new_lines))
 
-
     def build_ui(self):
         self.build_menu()
 
         top_frame = ttk.Frame(self.root, padding=10)
         top_frame.pack(fill="x")
 
-        ttk.Label(top_frame, text="窗口标题关键字:").grid(row=0, column=0, sticky="w")
-        self.window_keyword_var = tk.StringVar(value=WINDOW_TITLE_KEYWORD)
-        self.window_keyword_entry = ttk.Entry(top_frame, textvariable=self.window_keyword_var, width=40)
-        self.window_keyword_entry.grid(row=0, column=1, sticky="we", padx=(6, 12))
+        ttk.Label(top_frame, text="兑换模式:").grid(row=0, column=0, sticky="w")
+        self.mode_label_var = tk.StringVar(value=MODE_LABELS[DEFAULT_REDEEM_MODE])
+        self.mode_combo = ttk.Combobox(
+            top_frame,
+            textvariable=self.mode_label_var,
+            values=list(MODE_LABELS.values()),
+            state="readonly",
+            width=12,
+        )
+        self.mode_combo.grid(row=0, column=1, sticky="w", padx=(6, 12))
+        self.mode_combo.bind("<<ComboboxSelected>>", self.on_mode_changed)
 
-        ttk.Label(top_frame, text="开始延迟(秒):").grid(row=0, column=2, sticky="w")
+        ttk.Label(top_frame, text="窗口标题关键字:").grid(row=0, column=2, sticky="w")
+        self.window_keyword_var = tk.StringVar(value=MODE_WINDOW_KEYWORDS[DEFAULT_REDEEM_MODE])
+        self.window_keyword_entry = ttk.Entry(top_frame, textvariable=self.window_keyword_var, width=36)
+        self.window_keyword_entry.grid(row=0, column=3, sticky="we", padx=(6, 12))
+
+        ttk.Label(top_frame, text="开始延迟(秒):").grid(row=0, column=4, sticky="w")
         self.start_delay_var = tk.StringVar(value=str(START_DELAY))
         self.start_delay_entry = ttk.Entry(top_frame, textvariable=self.start_delay_var, width=8)
-        self.start_delay_entry.grid(row=0, column=3, sticky="w", padx=(6, 12))
+        self.start_delay_entry.grid(row=0, column=5, sticky="w", padx=(6, 12))
 
         self.start_button = ttk.Button(top_frame, text="开始兑换", command=self.start_run)
-        self.start_button.grid(row=0, column=4, padx=6)
+        self.start_button.grid(row=0, column=6, padx=6)
 
         self.stop_button = ttk.Button(top_frame, text="停止", command=self.stop_run)
-        self.stop_button.grid(row=0, column=5, padx=6)
+        self.stop_button.grid(row=0, column=7, padx=6)
 
         self.clear_button = ttk.Button(top_frame, text="清空输入", command=self.clear_input)
-        self.clear_button.grid(row=0, column=6, padx=6)
+        self.clear_button.grid(row=0, column=8, padx=6)
 
-        top_frame.columnconfigure(1, weight=1)
+        top_frame.columnconfigure(3, weight=1)
 
         input_frame = ttk.LabelFrame(self.root, text="待兑换 Code（每行一个）", padding=10)
         input_frame.pack(fill="both", expand=False, padx=10, pady=(0, 10))
 
-        # self.line_count_var = tk.StringVar(value="总数: 0")
-        # ttk.Label(input_frame, textvariable=self.line_count_var).pack(side="top", anchor="w", padx=6)
-        # ttk.Button(input_frame, text="从剪贴板粘贴", command=self.paste_from_clipboard).pack(side="right", padx=(0, 6))
-        # ttk.Button(input_frame, text="复制全部", command=self.copy_all_codes).pack(side="right", padx=(0, 6))
-
-        # ===== 工具栏（行数统计 + 按钮）=====
         input_toolbar = ttk.Frame(input_frame)
         input_toolbar.pack(fill="x", pady=(0, 6))
 
@@ -107,12 +125,11 @@ class RedeemApp:
         self.code_text.pack(fill="both", expand=True)
         self.code_text.bind("<<Modified>>", self.update_line_count)
 
-
         status_frame = ttk.Frame(self.root, padding=(10, 0, 10, 10))
         status_frame.pack(fill="x")
 
         self.summary_var = tk.StringVar(
-            value="已兑换 TOTAL: 0 | SUCCESS: 0 | RECAPTCHA: 0 | DUPLICATE: 0 | FAILED: 0 | TIMEOUT: 0 | ERROR: 0"
+            value="已兑换总计: 0 | SUCCESS: 0 | RECAPTCHA: 0 | DUPLICATE: 0 | FAILED: 0 | TIMEOUT: 0 | ERROR: 0"
         )
         ttk.Label(status_frame, textvariable=self.summary_var).pack(anchor="w")
 
@@ -152,6 +169,14 @@ class RedeemApp:
         self.log_text.pack(side="left", fill="both", expand=True)
         log_scroll.pack(side="right", fill="y")
 
+    def on_mode_changed(self, event=None):
+        mode = self.current_mode()
+        self.window_keyword_var.set(MODE_WINDOW_KEYWORDS[mode])
+
+    def set_mode_combo_enabled(self, enabled: bool):
+        state = "readonly" if enabled else "disabled"
+        self.mode_combo.configure(state=state)
+
     def build_menu(self):
         menubar = tk.Menu(self.root)
         debug_menu = tk.Menu(menubar, tearoff=0)
@@ -164,6 +189,7 @@ class RedeemApp:
             self.root,
             log_callback=self.log,
             window_keyword_getter=lambda: self.window_keyword_var.get().strip(),
+            mode_getter=self.current_mode,
         )
 
     def clear_input(self):
@@ -178,7 +204,7 @@ class RedeemApp:
         code = self.get_clipboard_code()
         if code:
             self.code_text.insert(tk.END, code + "\n")
-            self.get_codes_from_input()  # 更新行数统计
+            self.get_codes_from_input()
             self.log("已从剪贴板粘贴代码")
         else:
             messagebox.showwarning("错误", "剪贴板没有有效的代码")
@@ -193,7 +219,7 @@ class RedeemApp:
     def copy_all_codes(self):
         codes = self.get_codes_from_input()
         if codes:
-            pyperclip.copy("\n".join(codes))  # 将所有 code 复制到剪贴板
+            pyperclip.copy("\n".join(codes))
             self.log("已将所有代码复制到剪贴板")
         else:
             messagebox.showwarning("错误", "待兑换区域没有有效代码")
@@ -225,7 +251,7 @@ class RedeemApp:
     def update_summary(self):
         total = sum(self.status_counts.values())
         text = (
-            f"已兑换 TOTAL: {total} | "
+            f"已兑换总计: {total} | "
             f"SUCCESS: {self.status_counts['SUCCESS']} | "
             f"RECAPTCHA: {self.status_counts['RECAPTCHA']} | "
             f"DUPLICATE: {self.status_counts['DUPLICATE']} | "
@@ -282,9 +308,12 @@ class RedeemApp:
             messagebox.showwarning("提示", "请输入窗口标题关键字。")
             return
 
+        mode = self.current_mode()
+        self.set_mode_combo_enabled(False)
+
         self.worker_thread = threading.Thread(
             target=self.run_redeem_task,
-            args=(codes, keyword, start_delay),
+            args=(codes, keyword, start_delay, mode),
             daemon=True,
         )
         self.worker_thread.start()
@@ -294,19 +323,26 @@ class RedeemApp:
         raw = self.code_text.get("1.0", tk.END)
         lines = [line.strip() for line in raw.splitlines() if line.strip()]
         self.line_count_var.set(f"行数: {len(lines)}")
-        self.code_text.edit_modified(False)  # 清除修改标记
+        self.code_text.edit_modified(False)
 
-    def run_redeem_task(self, codes: list[str], keyword: str, start_delay: float):
+    def _finish_run_ui(self):
+        self.set_mode_combo_enabled(True)
+
+    def run_redeem_task(self, codes: list[str], keyword: str, start_delay: float, mode: str):
         ensure_dirs()
+        backend = get_backend(mode)
 
         try:
+            self.log(f"兑换模式: {MODE_LABELS.get(mode, mode)}")
+            if mode == "game":
+                self.log("游戏内模式：请确认已停在 SHOP → REDEEM。")
             self.log(f"读取到 {len(codes)} 个待处理 code。")
             self.log(f"{start_delay} 秒后开始。")
             self.log("将鼠标移动到左上角可触发 PyAutoGUI failsafe。")
 
             time.sleep(start_delay)
 
-            window = get_browser_window(keyword)
+            window = backend.find_window(keyword)
             self.log(f"找到窗口: {window.title}")
             self.log(
                 f"窗口位置: left={window.left}, top={window.top}, "
@@ -314,7 +350,7 @@ class RedeemApp:
             )
 
             activate_window(window)
-            region = get_search_region(window)
+            region = backend.get_search_region(window)
             self.log(f"搜索区域: {region}")
 
             for i, code in enumerate(codes, start=1):
@@ -327,12 +363,11 @@ class RedeemApp:
                 self.log(f"[{i}/{len(codes)}] 开始处理: {code}")
 
                 try:
-                    status, detail = process_code(code, i, len(codes), region)
+                    status, detail = backend.process_code(code, region)
                     if status != "SUCCESS":
                         screenshot_path = save_debug_screenshot(code, status.lower(), region)
                         detail = f"{detail} | 截图: {screenshot_path}"
-                        pyautogui.press("f5")
-                        time.sleep(ERROR_REFRESH_WAIT)
+                        backend.on_non_success(code, status, region)
 
                 except pyautogui.FailSafeException:
                     status = "STOPPED"
@@ -347,12 +382,11 @@ class RedeemApp:
                     status = "ERROR"
                     screenshot_path = save_debug_screenshot(code, "exception", region)
                     detail = f"脚本异常: {e} | 截图: {screenshot_path}"
-                    pyautogui.press("f5")
-                    time.sleep(ERROR_REFRESH_WAIT)
+                    backend.on_non_success(code, status, region)
 
                 append_result(code, status, detail)
                 self.add_result_row(i, code, status, detail)
-                
+
                 if status == "SUCCESS":
                     self.remove_code_from_input(code)
                 else:
@@ -364,7 +398,7 @@ class RedeemApp:
                         self.log(f"[{i}/{len(codes)}] 已加入 failed_codes.txt: {code}")
                     else:
                         self.log(f"[{i}/{len(codes)}] failed_codes.txt 中已存在: {code}")
-                
+
                 if status == "SUCCESS":
                     self.log(f"[{i}/{len(codes)}] 已兑换: {code}")
                 else:
@@ -379,3 +413,5 @@ class RedeemApp:
         except Exception as e:
             self.log(f"运行失败: {e}")
             self.root.after(0, lambda: messagebox.showerror("运行失败", str(e)))
+        finally:
+            self.root.after(0, self._finish_run_ui)

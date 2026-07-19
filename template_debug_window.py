@@ -4,11 +4,13 @@ from template_manager import TemplateManager
 
 
 class TemplateDebugWindow:
-    def __init__(self, master, log_callback, window_keyword_getter):
+    def __init__(self, master, log_callback, window_keyword_getter, mode_getter=None):
         self.master = master
         self.log = log_callback
         self.window_keyword_getter = window_keyword_getter
-        self.manager = TemplateManager()
+        self.mode_getter = mode_getter
+        mode = mode_getter() if mode_getter else None
+        self.manager = TemplateManager(mode=mode)
 
         self.top = tk.Toplevel(master)
         self.top.title("图像调试菜单")
@@ -101,8 +103,15 @@ class TemplateDebugWindow:
         return self.tree.item(selected[0], "values")[0]
 
     def refresh_template_list(self):
+        if self.mode_getter is not None:
+            self.manager.set_mode(self.mode_getter())
         existing_rows = {self.tree.item(item, "values")[0]: item for item in self.tree.get_children()}
-        for name in self.manager.get_template_names():
+        names = self.manager.get_template_names()
+        for name, item in list(existing_rows.items()):
+            if name not in names:
+                self.tree.delete(item)
+                del existing_rows[name]
+        for name in names:
             current = self.manager.get_current_image(name)
             size_text = "-"
             if current:

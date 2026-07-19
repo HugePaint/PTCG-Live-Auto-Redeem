@@ -11,7 +11,13 @@ import pyautogui
 from PIL import Image, ImageGrab, ImageTk
 
 from automation import get_browser_window, get_search_region
-from config import TEMPLATE_PATHS, TEMPLATE_BACKUP_DIR, WINDOW_TITLE_KEYWORD
+from config import (
+    DEFAULT_REDEEM_MODE,
+    RedeemMode,
+    TEMPLATE_BACKUP_DIR,
+    WINDOW_TITLE_KEYWORD,
+    get_template_paths,
+)
 
 
 CONFIDENCE_CANDIDATES = [0.95, 0.90, 0.85, 0.80, 0.75, 0.70, 0.65, 0.60, 0.55, 0.50]
@@ -26,9 +32,15 @@ class TemplateTestResult:
 
 
 class TemplateManager:
-    def __init__(self):
-        self.template_paths = TEMPLATE_PATHS
+    def __init__(self, mode: RedeemMode | None = None):
+        self.mode: RedeemMode = mode or DEFAULT_REDEEM_MODE
+        self.template_paths = get_template_paths(self.mode)
         self.staged_images: dict[str, Image.Image] = {}
+
+    def set_mode(self, mode: RedeemMode) -> None:
+        self.mode = mode
+        self.template_paths = get_template_paths(mode)
+        self.staged_images.clear()
 
     def get_template_names(self) -> list[str]:
         return list(self.template_paths.keys())

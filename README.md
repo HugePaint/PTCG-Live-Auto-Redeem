@@ -17,6 +17,14 @@ python app.py
 
 或双击 `run.bat`。
 
+## 打包（Windows）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+产物在 `dist/PTCG-Live-Auto-Redeem/`（含完整 OCR tiny 模型）；同目录另有 `PTCG-Live-Auto-Redeem.zip` 便于拷贝。
+
 ## 使用前
 
 1. 打开游戏并停在 `SHOP → REDEEM`（工具不会自动导航）

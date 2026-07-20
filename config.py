@@ -81,17 +81,18 @@ WAIT_TEXT_HINTS = (
 )
 
 # Click points as fractions of client width/height.
+# Calibrated from layout_override.json (1280x720 client).
 CLICK_POINTS: dict[str, tuple[float, float]] = {
-    "input": (0.300, 0.806),
-    "submit": (0.300, 0.903),
-    "collect_all_sidebar": (0.825, 0.931),
+    "input": (0.294, 0.768),
+    "submit": (0.300, 0.846),
+    "collect_all_sidebar": (0.822, 0.905),
     "collect_all_fullscreen": (0.500, 0.951),
     "done": (0.500, 0.889),
 }
 
 # OCR ROIs as (left, top, right, bottom) fractions of client size.
 OCR_ROIS: dict[str, tuple[float, float, float, float]] = {
-    "error_band": (0.172, 0.694, 0.430, 0.757),
+    "error_band": (0.122, 0.694, 0.483, 0.743),
     "wait_band": (0.250, 0.500, 0.750, 0.850),
     "anomaly_band": (0.150, 0.200, 0.850, 0.900),
 }

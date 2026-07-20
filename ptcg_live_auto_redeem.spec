@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
 block_cipher = None
 ROOT = Path(SPECPATH).resolve()
@@ -22,22 +22,30 @@ for src_dir, dest_name in (
                 (str(f), os.path.join(".paddlex", "official_models", dest_name))
             )
 
+# Package data only (avoid collect_all pulling optional heavy stacks)
+datas += collect_data_files("paddleocr")
+datas += collect_data_files("paddlex")
+
 binaries = []
+binaries += collect_dynamic_libs("onnxruntime")
+binaries += collect_dynamic_libs("cv2")
+
 hiddenimports = [
     "onnxruntime",
     "numpy",
     "PIL",
+    "PIL.Image",
+    "PIL.ImageGrab",
+    "PIL.ImageDraw",
+    "PIL.ImageTk",
+    "cv2",
     "pyautogui",
     "pygetwindow",
     "pyperclip",
     "tkinter",
+    "paddleocr",
+    "paddlex",
 ]
-
-for pkg in ("paddleocr", "paddlex", "onnxruntime"):
-    pkg_datas, pkg_binaries, pkg_hidden = collect_all(pkg)
-    datas += pkg_datas
-    binaries += pkg_binaries
-    hiddenimports += pkg_hidden
 
 excludes = [
     "pytest",
@@ -51,6 +59,23 @@ excludes = [
     "paddle",
     "IPython",
     "notebook",
+    "PyQt5",
+    "PyQt6",
+    "PySide2",
+    "PySide6",
+    "pandas",
+    "skimage",
+    "sklearn",
+    "pypdfium2",
+    "pypdfium2_raw",
+    "hf_xet",
+    "transformers",
+    "onnxruntime.transformers",
+    "pythonwin",
+    "pywin",
+    "matplotlib",
+    "sympy",
+    "numba",
 ]
 
 a = Analysis(

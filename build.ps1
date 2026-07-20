@@ -20,9 +20,16 @@ if (Test-Path build) { Remove-Item -Recurse -Force build }
 python -m PyInstaller --noconfirm ptcg_live_auto_redeem.spec
 
 $out = Join-Path $PSScriptRoot "dist\PTCG-Live-Auto-Redeem"
-Copy-Item "packaging\README-运行说明.txt" $out -Force
+Copy-Item "packaging\README.txt" $out -Force
 if (Test-Path "layout_override.json") {
     Copy-Item "layout_override.json" $out -Force
+}
+
+# pywin32 may ship Pythonwin IDE bits unused by this app
+$pythonwin = Join-Path $out "_internal\Pythonwin"
+if (Test-Path $pythonwin) {
+    Remove-Item -Recurse -Force $pythonwin
+    Write-Host "Removed unused Pythonwin from bundle"
 }
 
 $bytes = (Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum
@@ -37,3 +44,8 @@ if (-not (Test-Path (Join-Path $models "PP-OCRv6_tiny_rec_onnx\inference.onnx"))
     throw "Missing bundled rec model"
 }
 Write-Host "Bundle checks OK"
+
+$zip = Join-Path $PSScriptRoot "dist\PTCG-Live-Auto-Redeem.zip"
+if (Test-Path $zip) { Remove-Item -Force $zip }
+Compress-Archive -Path (Join-Path $out "*") -DestinationPath $zip -Force
+Write-Host ("Zip: {0:N1} MB" -f ((Get-Item $zip).Length / 1MB))

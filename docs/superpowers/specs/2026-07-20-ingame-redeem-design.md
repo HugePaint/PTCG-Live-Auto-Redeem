@@ -1,6 +1,8 @@
 # In-Game Redeem Mode Design
 
 > 请注意本文档由LLM AI生成
+>
+> **已废弃：** 双模式后端设计已由端内定点点击取代。现行说明见 `2026-07-21-ingame-click-redeem-design.md` 与 `2026-07-21-collect-confirm-uncollected-design.md`。
 
 ## 概述
 现有工具只支持官网兑换页（浏览器 + 图像模板）。需要在同一应用内增加「游戏内兑换」模式：用户打开 PTCG Live（Unity）并停留在 `SHOP → REDEEM` 后，脚本自动输入 code、提交并领取奖励。网页模式保留；默认进入游戏内模式。游戏内模式需尽量减少分辨率/缩放变化时重截模板的成本。

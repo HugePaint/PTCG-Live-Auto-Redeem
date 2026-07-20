@@ -1,10 +1,15 @@
 debug_screenshots/
-deprecated/
 template_backups/
 failed_codes.txt
 results.txt
 anomaly_log.txt
 layout_override.json
+
+# Local leftovers under deprecated/ (tracked: README + templates/web)
+deprecated/*
+!deprecated/README.md
+!deprecated/templates/
+!deprecated/templates/**/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

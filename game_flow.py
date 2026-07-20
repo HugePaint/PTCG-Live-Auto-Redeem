@@ -16,6 +16,7 @@ from config import (
     AFTER_SUBMIT_WAIT,
     ANOMALY_WAIT,
     BATCH_SIZE,
+    COLLECT_CONFIRM_TIMEOUT,
     DUPLICATE_TEXT_HINTS,
     EMPTY_OCR_RETRY_WAIT,
     FAILED_TEXT_HINTS,
@@ -254,6 +255,34 @@ class GameRedeemFlow:
             ocr_text=self.last_ocr_text,
         )
 
+    def flush_pending_uncollected(self, reason: str) -> list[tuple[str, str, str]]:
+        """Mark all pending codes UNCOLLECTED and clear the queue."""
+        batch = list(self.pending_codes)
+        self.pending_codes.clear()
+        self._set_step("idle")
+        return [(code, "UNCOLLECTED", reason) for code in batch]
+
+    def _confirm_back_on_redeem(self) -> bool:
+        """Poll until REDEEM UI is visible again, or timeout/stop."""
+        self._set_step("confirm_redeem")
+        start = time.time()
+        while time.time() - start < COLLECT_CONFIRM_TIMEOUT:
+            if self.should_stop():
+                return False
+            input_text = self.ocr_named("input_band")
+            status_text = self.ocr_named("error_band")
+            if is_input_cleared(input_text, "", INPUT_CLEARED_HINTS) or is_scanned_only(
+                status_text
+            ):
+                return True
+            time.sleep(STATUS_POLL_INTERVAL)
+        self.record_anomaly(
+            "collect_confirm_timeout",
+            f"no REDEEM UI within {COLLECT_CONFIRM_TIMEOUT}s",
+            ocr_text=self.last_ocr_text,
+        )
+        return False
+
     def collect_batch(self) -> list[tuple[str, str, str]]:
         """Run collect chain for current pending codes. Returns list of (code, status, detail)."""
         if not self.pending_codes:
@@ -269,25 +298,37 @@ class GameRedeemFlow:
             self._wait_redeeming_clear()
 
             if self.should_stop():
-                for code in batch:
-                    results.append((code, "STOPPED", "停止于领取链"))
                 self.pending_codes.clear()
-                self._emit_status()
-                return results
+                return [(code, "UNCOLLECTED", "停止于领取链") for code in batch]
 
             self._set_step("collect_fullscreen")
             self.click_named("collect_all_fullscreen")
             time.sleep(AFTER_COLLECT_WAIT)
 
+            if self.should_stop():
+                self.pending_codes.clear()
+                return [(code, "UNCOLLECTED", "停止于领取链") for code in batch]
+
             self._set_step("done")
             self.click_named("done")
             time.sleep(AFTER_DONE_WAIT)
 
-            for code in batch:
-                results.append((code, "SUCCESS", f"batch collect ({len(batch)})"))
+            if self.should_stop():
+                self.pending_codes.clear()
+                return [(code, "UNCOLLECTED", "停止于领取链") for code in batch]
+
+            confirmed = self._confirm_back_on_redeem()
             self.pending_codes.clear()
+            if confirmed:
+                detail = f"batch collect ({len(batch)})"
+                status = "SUCCESS"
+            else:
+                detail = "领取后未确认回到 REDEEM"
+                status = "UNCOLLECTED"
+                if self.should_stop():
+                    detail = "停止于领取确认"
             self._set_step("idle")
-            return results
+            return [(code, status, detail) for code in batch]
 
         except pyautogui.FailSafeException:
             raise

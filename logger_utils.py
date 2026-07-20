@@ -3,12 +3,11 @@ from pathlib import Path
 
 import pyautogui
 
-from config import RESULTS_FILE, FAILED_CODES_FILE, DEBUG_DIR, TEMPLATE_BACKUP_DIR
+from config import ANOMALY_LOG_FILE, DEBUG_DIR, FAILED_CODES_FILE, RESULTS_FILE
 
 
 def ensure_dirs() -> None:
     DEBUG_DIR.mkdir(parents=True, exist_ok=True)
-    TEMPLATE_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def append_result(code: str, status: str, detail: str = "") -> None:
@@ -23,12 +22,6 @@ def append_result(code: str, status: str, detail: str = "") -> None:
 
 
 def append_failed_code(code: str) -> bool:
-    """
-    将失败 code 写入 failed_codes.txt
-    返回值:
-        True  -> 本次新写入
-        False -> 文件里已存在，未重复写入
-    """
     code = code.strip()
     if not code:
         return False
@@ -50,10 +43,33 @@ def append_failed_code(code: str) -> bool:
     return True
 
 
+def append_anomaly(
+    step: str,
+    detail: str,
+    *,
+    code: str = "",
+    ocr_text: str = "",
+    screenshot_path: Path | None = None,
+) -> None:
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    parts = [now, f"step={step}"]
+    if code:
+        parts.append(f"code={code}")
+    parts.append(detail)
+    if ocr_text:
+        compact = " ".join(ocr_text.split())
+        parts.append(f"ocr={compact[:200]}")
+    if screenshot_path is not None:
+        parts.append(f"shot={screenshot_path}")
+    with ANOMALY_LOG_FILE.open("a", encoding="utf-8") as f:
+        f.write(" | ".join(parts) + "\n")
+
+
 def save_debug_screenshot(code: str, tag: str, region=None) -> Path:
     now_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     safe_code = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in code)[:40]
-    path = DEBUG_DIR / f"{now_str}_{safe_code}_{tag}.png"
+    safe_tag = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in tag)[:40]
+    path = DEBUG_DIR / f"{now_str}_{safe_tag}_{safe_code}.png"
 
     if region is None:
         screenshot = pyautogui.screenshot()

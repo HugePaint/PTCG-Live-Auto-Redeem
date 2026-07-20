@@ -3,6 +3,8 @@ deprecated/
 template_backups/
 failed_codes.txt
 results.txt
+anomaly_log.txt
+layout_override.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -31,6 +31,7 @@ class RedeemApp:
             "TIMEOUT": 0,
             "ERROR": 0,
             "STOPPED": 0,
+            "UNCOLLECTED": 0,
         }
 
         self.build_ui()
@@ -111,7 +112,10 @@ class RedeemApp:
         status_frame.pack(fill="x")
 
         self.summary_var = tk.StringVar(
-            value="总计: 0 | SUCCESS: 0 | PENDING: 0 | DUPLICATE: 0 | FAILED: 0 | ERROR: 0"
+            value=(
+                "总计: 0 | SUCCESS: 0 | PENDING: 0 | DUPLICATE: 0 | FAILED: 0 | "
+                "ERROR: 0 | STOPPED: 0 | UNCOLLECTED: 0"
+            )
         )
         ttk.Label(status_frame, textvariable=self.summary_var).pack(anchor="w")
 
@@ -264,7 +268,8 @@ class RedeemApp:
             f"DUPLICATE: {self.status_counts['DUPLICATE']} | "
             f"FAILED: {self.status_counts['FAILED']} | "
             f"ERROR: {self.status_counts['ERROR']} | "
-            f"STOPPED: {self.status_counts['STOPPED']}"
+            f"STOPPED: {self.status_counts['STOPPED']} | "
+            f"UNCOLLECTED: {self.status_counts['UNCOLLECTED']}"
         )
         self.summary_var.set(text)
 
@@ -397,19 +402,24 @@ class RedeemApp:
             )
 
             code_index: dict[str, int] = {}
+            last_index = 0
+            abort_reason: str | None = None
+
             for i, code in enumerate(codes, start=1):
                 if self.stop_requested:
                     self.log("任务已停止。")
-                    self._handle_terminal_status(i, code, "STOPPED", "用户请求停止，未处理")
-                    continue
+                    abort_reason = "用户停止"
+                    break
 
                 code_index[code] = i
+                last_index = i
                 self.log(f"[{i}/{len(codes)}] 提交: {code}")
                 try:
                     status, detail = flow.submit_one(code)
                 except pyautogui.FailSafeException:
                     self.log("触发 PyAutoGUI failsafe，脚本终止")
                     self._handle_terminal_status(i, code, "STOPPED", "failsafe")
+                    abort_reason = "failsafe"
                     break
 
                 if status == "PENDING":
@@ -421,29 +431,46 @@ class RedeemApp:
                     self.log(f"[{i}/{len(codes)}] {status}: {code}")
 
                 if status == "STOPPED" or self.stop_requested:
+                    abort_reason = abort_reason or (
+                        "failsafe" if status == "STOPPED" else "用户停止"
+                    )
                     break
 
                 if flow.should_collect():
                     self.log(f"pending 已满 {batch_size}，开始领取链…")
                     self._finalize_batch(flow, code_index)
 
-            if flow.pending_codes and not self.stop_requested:
-                self.log(f"列表结束，领取剩余 {len(flow.pending_codes)} 个…")
-                self._finalize_batch(flow, code_index)
+            if flow.pending_codes:
+                if abort_reason or self.stop_requested:
+                    reason = abort_reason or "用户停止"
+                    self.log(f"冲刷未领取 pending → UNCOLLECTED（{reason}）")
+                    self._finalize_uncollected(flow, code_index, reason)
+                else:
+                    self.log(f"列表结束，领取剩余 {len(flow.pending_codes)} 个…")
+                    self._finalize_batch(flow, code_index)
+
+            if abort_reason or self.stop_requested:
+                stop_detail = (
+                    "failsafe，未处理"
+                    if abort_reason == "failsafe"
+                    else "用户请求停止，未处理"
+                )
+                for i, code in enumerate(codes, start=1):
+                    if i <= last_index:
+                        continue
+                    self._handle_terminal_status(i, code, "STOPPED", stop_detail)
 
             self.log("任务完成。results.txt / anomaly_log.txt 已更新。")
         except Exception as e:
             self.log(f"运行失败: {e}")
             self.root.after(0, lambda: messagebox.showerror("运行失败", str(e)))
 
-    def _finalize_batch(self, flow: GameRedeemFlow, code_index: dict[str, int]):
-        try:
-            results = flow.collect_batch()
-        except pyautogui.FailSafeException:
-            self.log("领取链触发 failsafe")
-            return
+    def _apply_batch_results(
+        self,
+        results: list[tuple[str, str, str]],
+        code_index: dict[str, int],
+    ):
         for code, status, detail in results:
-            idx = code_index.get(code, 0)
             append_result(code, status, detail)
             self.update_result_row(code, status, detail)
             if status == "SUCCESS":
@@ -452,3 +479,22 @@ class RedeemApp:
             else:
                 append_failed_code(code)
                 self.log(f"{status}: {code} | {detail}")
+
+    def _finalize_uncollected(
+        self,
+        flow: GameRedeemFlow,
+        code_index: dict[str, int],
+        reason: str,
+    ):
+        results = flow.flush_pending_uncollected(reason)
+        self._apply_batch_results(results, code_index)
+
+    def _finalize_batch(self, flow: GameRedeemFlow, code_index: dict[str, int]):
+        try:
+            results = flow.collect_batch()
+        except pyautogui.FailSafeException:
+            self.log("领取链触发 failsafe")
+            if flow.pending_codes:
+                self._finalize_uncollected(flow, code_index, "failsafe")
+            return
+        self._apply_batch_results(results, code_index)

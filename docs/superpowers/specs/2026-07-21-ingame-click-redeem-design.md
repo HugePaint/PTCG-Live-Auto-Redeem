@@ -48,8 +48,8 @@ OCR ROI（相对矩形 left, top, right, bottom）：
 前置：用户已停在 SHOP → REDEEM。
 
 单码：点击 input → 清空粘贴 → 记录 rewards OCR 基线 → submit → 轮询 error_band。空 OCR 记 anomaly 并重试，不视为成功；`FAILED` / `DUPLICATE` 直接返回。入队（`PENDING`）需 UI 确认（任一即可）：输入已清空且 status 区仅为 `SCANNED`，或 REWARDS 区 OCR 相对基线发生变化。超时无确认则 anomaly + `ERROR`，不入队。
-批量：pending ≥ BATCH_SIZE（默认 10）或列表结束且 pending>0 → 侧栏 COLLECT ALL → 等待 REDEEMING/Loading 消失 → 全屏 COLLECT ALL → DONE → pending 全部记 SUCCESS。
-流程外：未知 OCR 文案、空 OCR 重试或等待/入队超时 → `anomaly_log.txt` + 截图，短等后继续；仅 Stop / Failsafe 中断。
+批量：pending ≥ BATCH_SIZE（默认 10）或列表结束且 pending>0 → 侧栏 COLLECT ALL → 等待 REDEEMING/Loading 消失 → 全屏 COLLECT ALL → DONE → 确认回到 REDEEM（`ENTER YOUR CODE` / `SCANNED`）后再整批记 SUCCESS，否则记 `UNCOLLECTED`。详见 `2026-07-21-collect-confirm-uncollected-design.md`。
+流程外：未知 OCR 文案、空 OCR 重试或等待/入队超时 → `anomaly_log.txt` + 截图，短等后继续；Stop / Failsafe 立刻停，已入队 pending 冲刷为 `UNCOLLECTED`（不自动领取）。
 
 ## 调试
 主窗口：步骤、pending/N、当前 code、最近 OCR、anomaly 计数；可选详细调试日志。

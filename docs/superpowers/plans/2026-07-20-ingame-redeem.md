@@ -1,5 +1,7 @@
 # In-Game Redeem Mode Implementation Plan
 
+> **已废弃：** 双模式后端计划已由端内定点点击取代。现行说明见 `docs/superpowers/specs/2026-07-21-ingame-click-redeem-design.md`、`docs/superpowers/specs/2026-07-21-collect-confirm-uncollected-design.md`，实现计划见 `docs/superpowers/plans/2026-07-21-collect-confirm-uncollected.md`。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a switchable in-game (PTCG Live Unity) redeem backend alongside the existing web redeem flow, defaulting to in-game mode, with OCR + relative layout + multi-scale templates to reduce re-capture when resolution/DPI changes.

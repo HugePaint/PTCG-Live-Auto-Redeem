@@ -56,10 +56,13 @@ REGION_PADDING_RIGHT = 0
 REGION_PADDING_BOTTOM = 0
 
 # =========================
-# OCR
+# OCR (PaddleOCR tiny + ONNX Runtime CPU)
 # =========================
 OCR_ENABLED = True
-TESSERACT_CMD: str | None = None
+OCR_ENGINE = "onnxruntime"
+OCR_DET_MODEL = "PP-OCRv6_tiny_det"
+OCR_REC_MODEL = "PP-OCRv6_tiny_rec"
+OCR_DEVICE = "cpu"
 
 FAILED_TEXT_HINTS = (
     "that code is not valid",

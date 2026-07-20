@@ -2,5 +2,6 @@ Pillow==12.1.1
 pyautogui==0.9.54
 pygetwindow==0.0.9
 pyperclip==1.11.0
-pytesseract>=0.3.10
+paddleocr>=3.7.0
+onnxruntime>=1.17.0
 pytest>=8.0.0

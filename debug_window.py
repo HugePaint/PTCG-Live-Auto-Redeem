@@ -14,7 +14,6 @@ from config import (
     DEBUG_DIR,
     DUPLICATE_TEXT_HINTS,
     FAILED_TEXT_HINTS,
-    TESSERACT_CMD,
     WAIT_TEXT_HINTS,
 )
 from layout_store import (
@@ -483,7 +482,7 @@ class DebugWindow:
             messagebox.showwarning("提示", "请先选择 OCR ROI。", parent=self.top)
             return
         abs_roi = roi_from_relative(self.region, get_ocr_rois()[self.selected_roi])
-        text = ocr_region_text(abs_roi, TESSERACT_CMD)
+        text = ocr_region_text(abs_roi)
         classified = classify_status_text(
             text,
             FAILED_TEXT_HINTS,

@@ -22,7 +22,6 @@ from config import (
     REDEEMING_TIMEOUT,
     STATUS_POLL_INTERVAL,
     STATUS_TIMEOUT,
-    TESSERACT_CMD,
     WAIT_TEXT_HINTS,
 )
 from layout_store import get_click_points, get_ocr_rois
@@ -91,7 +90,7 @@ class GameRedeemFlow:
             self.last_ocr_text = ""
             return ""
         abs_roi = roi_from_relative(self.region, get_ocr_rois()[roi_name])
-        text = ocr_region_text(abs_roi, TESSERACT_CMD)
+        text = ocr_region_text(abs_roi)
         self.last_ocr_text = " ".join(text.split())
         classified = classify_status_text(
             text,

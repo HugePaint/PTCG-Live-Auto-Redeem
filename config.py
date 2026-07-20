@@ -48,6 +48,8 @@ ANOMALY_WAIT = 1.0
 STATUS_POLL_INTERVAL = 0.4
 REDEEMING_TIMEOUT = 30.0
 STATUS_TIMEOUT = 6.0
+ACCEPT_TIMEOUT = 8.0
+EMPTY_OCR_RETRY_WAIT = STATUS_POLL_INTERVAL
 
 # Client region padding inside the OS window (title bar / borders).
 REGION_PADDING_LEFT = 0
@@ -82,6 +84,8 @@ WAIT_TEXT_HINTS = (
     "redeeming",
     "loading",
 )
+SCANNED_ONLY_TEXT = "scanned"
+INPUT_CLEARED_HINTS = ("enter your code",)
 
 # Click points as fractions of client width/height.
 # Calibrated from layout_override.json (1280x720 client).
@@ -96,6 +100,8 @@ CLICK_POINTS: dict[str, tuple[float, float]] = {
 # OCR ROIs as (left, top, right, bottom) fractions of client size.
 OCR_ROIS: dict[str, tuple[float, float, float, float]] = {
     "error_band": (0.122, 0.694, 0.483, 0.743),
+    "input_band": (0.122, 0.745, 0.483, 0.795),
+    "rewards_band": (0.687, 0.279, 0.790, 0.399),
     "wait_band": (0.250, 0.500, 0.750, 0.850),
     "anomaly_band": (0.150, 0.200, 0.850, 0.900),
 }

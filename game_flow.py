@@ -8,6 +8,7 @@ import pyautogui
 
 from automation import click_relative, paste_text
 from config import (
+    ACCEPT_TIMEOUT,
     AFTER_CLICK_WAIT,
     AFTER_COLLECT_WAIT,
     AFTER_DONE_WAIT,
@@ -16,19 +17,26 @@ from config import (
     ANOMALY_WAIT,
     BATCH_SIZE,
     DUPLICATE_TEXT_HINTS,
+    EMPTY_OCR_RETRY_WAIT,
     FAILED_TEXT_HINTS,
+    INPUT_CLEARED_HINTS,
     NON_SUCCESS_WAIT,
     OCR_ENABLED,
     REDEEMING_TIMEOUT,
     STATUS_POLL_INTERVAL,
-    STATUS_TIMEOUT,
     WAIT_TEXT_HINTS,
 )
 from layout_store import get_click_points, get_ocr_rois
 from logger_utils import append_anomaly, save_debug_screenshot
 from vision.layout import point_from_relative, roi_from_relative
 from vision.ocr import ocr_region_text
-from vision.status_text import classify_status_text
+from vision.status_text import (
+    classify_status_text,
+    is_input_cleared,
+    is_scanned_only,
+    normalize_ocr,
+    rewards_changed,
+)
 
 LogFn = Callable[[str], None]
 StatusFn = Callable[[dict[str, Any]], None]
@@ -129,6 +137,9 @@ class GameRedeemFlow:
             time.sleep(AFTER_CLICK_WAIT)
             paste_text(code)
             time.sleep(AFTER_PASTE_WAIT)
+
+            rewards_before = normalize_ocr(self.ocr_named("rewards_band"))
+
             self.click_named("submit")
             time.sleep(AFTER_SUBMIT_WAIT)
 
@@ -136,13 +147,25 @@ class GameRedeemFlow:
                 return "STOPPED", "用户请求停止"
 
             start = time.time()
-            clear_polls = 0
-            while time.time() - start < STATUS_TIMEOUT:
+            while time.time() - start < ACCEPT_TIMEOUT:
                 if self.should_stop():
                     return "STOPPED", "用户请求停止"
-                text = self.ocr_named("error_band")
+
+                status_text = self.ocr_named("error_band")
+                status_compact = normalize_ocr(status_text)
+
+                if not status_compact:
+                    self.record_anomaly(
+                        "empty_ocr",
+                        "empty status OCR; retrying",
+                        code=code,
+                        ocr_text=status_text,
+                    )
+                    time.sleep(EMPTY_OCR_RETRY_WAIT)
+                    continue
+
                 classified = classify_status_text(
-                    text,
+                    status_text,
                     FAILED_TEXT_HINTS,
                     DUPLICATE_TEXT_HINTS,
                     WAIT_TEXT_HINTS,
@@ -160,19 +183,37 @@ class GameRedeemFlow:
                         "submit_wait",
                         "unexpected wait text during submit",
                         code=code,
-                        ocr_text=text,
+                        ocr_text=status_text,
                     )
-                    clear_polls = 0
-                elif classified is None:
-                    clear_polls += 1
-                    # No known error after a couple polls → accepted into rewards.
-                    if clear_polls >= 2 and time.time() - start >= 0.8:
-                        break
+                    time.sleep(STATUS_POLL_INTERVAL)
+                    continue
+
+                input_text = self.ocr_named("input_band")
+                rewards_now = self.ocr_named("rewards_band")
+                signal_cleared = is_input_cleared(
+                    input_text, code, INPUT_CLEARED_HINTS
+                ) and is_scanned_only(status_text)
+                signal_rewards = rewards_changed(rewards_before, rewards_now)
+
+                if signal_cleared or signal_rewards:
+                    self.pending_codes.append(code)
+                    self._set_step("queued", code)
+                    detail = (
+                        f"queued ({len(self.pending_codes)}/{self.batch_size})"
+                        f" cleared={signal_cleared} rewards={signal_rewards}"
+                    )
+                    return "PENDING", detail
+
                 time.sleep(STATUS_POLL_INTERVAL)
 
-            self.pending_codes.append(code)
-            self._set_step("queued", code)
-            return "PENDING", f"queued ({len(self.pending_codes)}/{self.batch_size})"
+            self.record_anomaly(
+                "accept_timeout",
+                f"no accept signal within {ACCEPT_TIMEOUT}s",
+                code=code,
+                ocr_text=self.last_ocr_text,
+            )
+            shot = save_debug_screenshot(code, "accept_timeout", self.region)
+            return "ERROR", f"accept timeout | 截图: {shot}"
 
         except pyautogui.FailSafeException:
             raise
